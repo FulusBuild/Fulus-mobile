@@ -231,14 +231,22 @@ jobs:
     # running this live contract test against the previous production deployment
     # would test the wrong revision and can report a false failure. Production
     # deployment runs the same contract after deploying the reviewed main SHA.
+    # The live contract test uses deployment secrets. Dependabot and fork PRs
+    # do not receive those secrets, so keep them on deterministic CI only and
+    # reserve live verification for trusted same-repository PRs, main pushes,
+    # or an explicit workflow dispatch from main.
     if: >-
       needs.test.result == 'success' &&
       (
         (
-          (
-            github.event_name == 'pull_request' ||
-            (github.event_name == 'push' && github.ref == 'refs/heads/main')
-          ) &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.user.login != 'dependabot[bot]' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          needs.change_scope.outputs.cloud_changed != 'true'
+        ) ||
+        (
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' &&
           needs.change_scope.outputs.cloud_changed != 'true'
         ) ||
         (
